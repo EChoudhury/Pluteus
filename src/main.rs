@@ -2,6 +2,8 @@
 
 mod climber;
 mod focus;
+mod pluteus;
+mod pluteus_parts;
 mod setup;
 mod toast;
 mod types;

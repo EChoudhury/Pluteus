@@ -1,0 +1,329 @@
+//! Pluteus Maximus — the companion drawn from the labelled vector artwork
+//! (`demo/PluteusMaximusInk.svg`), ported from the web demo into an iced canvas.
+//!
+//! Behaviour (identical to the demo):
+//!   - writes   — while the user types the arm + quill scribble at the nib and
+//!                ink strokes build up on the table;
+//!   - ponders  — after a pause the arm+quill swing up toward the chin and the
+//!                eyes look up;
+//!   - cheers   — once the goal is met the quill lays flat (parallel to the
+//!                table), the arm rotates 45° counter-clockwise and a thumb is
+//!                attached to the end of the arm; if the user keeps typing the
+//!                quill picks back up and writing resumes.
+//!
+//! The background stays fully transparent and all anchors are derived from the
+//! SVG parts themselves (first/last points of `left_arm`, first point of
+//! `quill`, bottom-centre of `Head`, long axis of `table_writing_surface`).
+
+use iced::mouse;
+use iced::widget::canvas::{
+    self, path::Builder, Fill, Frame, LineCap, Path, Program, Stroke,
+};
+use iced::{Color, Point, Rectangle, Size, Vector};
+
+use crate::pluteus_parts::{self, Part};
+use crate::types::Message;
+
+/// Logical width of the companion canvas.
+pub const WIDTH: f32 = 150.0;
+/// Logical height of the companion canvas.
+pub const HEIGHT: f32 = 232.0;
+/// Extra vertical gap reserved above the canvas (so the toast never covers it).
+pub const TOAST_OFFSET: f32 = HEIGHT + 32.0;
+
+/* ------------------------------------------------------------------ */
+/* Geometry derived from the SVG parts (artwork coordinates 415x623). */
+/* ------------------------------------------------------------------ */
+
+/// First point of `left_arm` — the arm+quill pivot (the shoulder).
+const LEFT_SHOULDER: Point = Point::new(112.37409, 273.81292);
+/// Last point of `left_arm` — the hand that holds the quill.
+const HAND: Point = Point::new(126.61869, 435.77932);
+/// First point of `quill` — the nib where the ink lands.
+const QUIL_NIB: Point = Point::new(131.16831, 447.95215);
+/// Bottom-centre of `Head` — the head-tilt pivot (the neck).
+const NECK: Point = Point::new(232.03952, 241.36587);
+
+/// Long axis of the `quill` (radians, canvas orientation).
+const QUILL_AXIS: f32 = 1.2648;
+/// Long axis of `table_writing_surface` (average of its two long edges).
+const TABLE_AXIS: f32 = 0.2995;
+/// Cheer arm rotation: 45° counter-clockwise (the app's final rotation).
+const CHEER_ARM: f32 = -std::f32::consts::FRAC_PI_4;
+/// Extra quill rotation so it lies flat & parallel to the table when cheering.
+const QUIL_LAY: f32 = TABLE_AXIS - QUILL_AXIS - CHEER_ARM + std::f32::consts::PI;
+
+/// Ink colour used for the fresh strokes and the thumbs-up.
+fn ink() -> Color {
+    Color::from_rgb8(0x1a, 0x1a, 0x1a)
+}
+
+/* ------------------------------------------------------------------ */
+/* Part grouping (matched by the SVG part names).                      */
+/* ------------------------------------------------------------------ */
+
+const PARTS: [Part; 26] = [
+    Part::LeftLeg, Part::RightLeg, Part::Head, Part::Lefteye, Part::Righteye,
+    Part::Mouth, Part::ForeheadWrinkle, Part::UpperForeheadWrinkle,
+    Part::LaurelCrownCenterRight, Part::LaurelCrownBottomRight, Part::LaurelCrownTopRight,
+    Part::LaurelCrownCenterLeft, Part::LaurelCrownBottomLeft, Part::LaurelCrownTopLeft,
+    Part::Body, Part::Chesthair4, Part::Chesthair3, Part::Chesthair2, Part::Chesthair1,
+    Part::Toga, Part::TableWritingSurface, Part::TableSide, Part::TableFront,
+    Part::RightArm, Part::LeftArm, Part::Quill,
+];
+
+const PART_ARM: &[Part] = &[Part::LeftArm, Part::Quill];
+const PART_HEAD: &[Part] = &[
+    Part::Head, Part::Lefteye, Part::Righteye, Part::Mouth, Part::ForeheadWrinkle,
+    Part::UpperForeheadWrinkle, Part::LaurelCrownCenterRight, Part::LaurelCrownBottomRight,
+    Part::LaurelCrownTopRight, Part::LaurelCrownCenterLeft, Part::LaurelCrownBottomLeft,
+    Part::LaurelCrownTopLeft,
+];
+const PART_EYES: &[Part] = &[Part::Lefteye, Part::Righteye];
+
+/* ------------------------------------------------------------------ */
+/* Pose state machine (matches the web demo).                          */
+/* ------------------------------------------------------------------ */
+
+/// Per-pose animation targets in artwork units.
+#[derive(Debug, Clone, Copy)]
+pub struct Pose {
+    pub is_write: bool,
+    pub arm: f32,
+    pub lay: f32,
+    pub tilt: f32,
+    pub eye: f32,
+}
+
+/// Computes the target pose from the anim clock, the last-edit time and the
+/// session state. `idle = time - last_edit`.
+pub fn pose_for(time: f32, last_edit: f32, complete: bool) -> Pose {
+    let idle = time - last_edit;
+    // The goal is met: cheers, unless the user typed again — keeps writing,
+    // returning to the thumbs-up only after a pause.
+    let mut is_cheer = false;
+    let mut is_ponder = false;
+    let mut is_write = false;
+    if complete {
+        is_write = idle < 1.8;
+        is_cheer = !is_write;
+    } else if idle < 0.9 {
+        is_write = true;
+    } else if (4.2..).contains(&idle) {
+        let ph = (idle - 4.2) % 4.4;
+        is_ponder = ph < 2.6;
+    }
+
+    if is_write {
+        Pose {
+            is_write: true,
+            arm: (time * 26.0).sin() * 0.05, // scribble at the nib
+            lay: 0.0,
+            tilt: 0.0,
+            eye: 1.5,
+        }
+    } else if is_ponder {
+        Pose { is_write: false, arm: 1.18, lay: 0.0, tilt: -0.030, eye: 7.0 }
+    } else if is_cheer {
+        Pose {
+            is_write: false,
+            arm: CHEER_ARM,    // 45° counter-clockwise
+            lay: QUIL_LAY,     // quill flat, parallel to the table
+            tilt: 0.035,
+            eye: 2.0,
+        }
+    } else {
+        Pose { is_write: false, arm: 0.0, lay: 0.0, tilt: 0.0, eye: 0.0 }
+    }
+}
+
+/// Advances the eased animation state stored on the writer screen.
+pub fn advance(state: &mut crate::types::WriterState, dt: f32) {
+    state.pluteus_time += dt;
+    let pose = pose_for(state.pluteus_time, state.pluteus_last_edit, state.session_complete);
+    let ease = (7.0 * dt).min(1.0);
+    state.pluteus_arm_rot += (pose.arm - state.pluteus_arm_rot) * ease;
+    state.pluteus_quill_lay += (pose.lay - state.pluteus_quill_lay) * ease;
+    state.pluteus_head_tilt += (pose.tilt - state.pluteus_head_tilt) * ease;
+    state.pluteus_eye_lift += (pose.eye - state.pluteus_eye_lift) * ease;
+    if pose.is_write {
+        state.pluteus_ink = (state.pluteus_ink + dt * 0.30).min(1.0);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* The canvas widget.                                                  */
+/* ------------------------------------------------------------------ */
+
+/// Everything the companion needs to draw a frame. Fields live in
+/// [`crate::types::WriterState`] and are eased by [`advance`].
+#[derive(Debug, Clone, Copy)]
+pub struct Pluteus {
+    pub ink: f32,
+    pub arm_rot: f32,
+    pub quill_lay: f32,
+    pub head_tilt: f32,
+    pub eye_lift: f32,
+    pub complete: bool,
+}
+
+impl Pluteus {
+    /// Builds the widget for the writer screen.
+    pub fn into_element<'a>(self) -> iced::Element<'a, Message> {
+        canvas::Canvas::new(self)
+            .width(WIDTH)
+            .height(HEIGHT)
+            .into()
+    }
+}
+
+impl Program<Message> for Pluteus {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &iced::Renderer,
+        _theme: &iced::Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+        draw_scene(&mut frame, bounds.size(), *self);
+        vec![frame.into_geometry()]
+    }
+}
+
+/// Renders the whole companion scene.
+fn draw_scene(frame: &mut Frame, size: Size, c: Pluteus) {
+    let w = size.width;
+    let h = size.height;
+    let art_w = 415.0;
+    let art_h = 623.0;
+    let scale = w / art_w;
+    let off_y = (h - art_h * scale) / 2.0;
+
+    // Transparent background — nothing is painted behind the artwork.
+    frame.with_save(|f| {
+        f.translate(Vector::new((w - art_w * scale) / 2.0, off_y));
+        f.scale(scale); // draw in artwork coordinates
+
+        for part in PARTS {
+            f.with_save(|inner| {
+                if PART_ARM.contains(&part) {
+                    rotate_around(inner, LEFT_SHOULDER, c.arm_rot);
+                } else if PART_HEAD.contains(&part) {
+                    rotate_around(inner, NECK, c.head_tilt);
+                }
+                if part == Part::Quill {
+                    rotate_around(inner, QUIL_NIB, c.quill_lay); // flat on the table
+                }
+                if PART_EYES.contains(&part) {
+                    inner.translate(Vector::new(0.0, -c.eye_lift)); // looking up
+                }
+                pluteus_parts::draw_part(inner, part);
+            });
+        }
+
+        // Fresh ink accumulating near the nib while writing.
+        if c.ink > 0.0 {
+            let n = (c.ink * 4.0).floor() as usize;
+            for i in 0..n {
+                let a = i as f32 * 2.1 + 0.5;
+                let p0 = Point::new(
+                    QUIL_NIB.x + 10.0 + a.cos() * 6.0,
+                    QUIL_NIB.y + 4.0 + a.sin() * 5.0,
+                );
+                let p1 = Point::new(
+                    QUIL_NIB.x + 16.0 + (a + 0.7).cos() * 7.0,
+                    QUIL_NIB.y + 8.0 + (a + 0.7).sin() * 6.0,
+                );
+                f.stroke(
+                    &segment(p0, p1),
+                    Stroke::default()
+                        .with_color(Color::from_rgb8(0x3a, 0x32, 0x26))
+                        .with_width(6.0)
+                        .with_line_cap(LineCap::Round),
+                );
+            }
+        }
+
+        // Thumbs-up once the goal is met.
+        if c.complete {
+            draw_thumbs_up(f, c.arm_rot);
+        }
+    });
+}
+
+/// Rotates around `pivot` by `angle` (canvas-clockwise positive).
+fn rotate_around(f: &mut Frame, pivot: Point, angle: f32) {
+    f.translate(Vector::new(pivot.x, pivot.y));
+    f.rotate(angle);
+    f.translate(Vector::new(-pivot.x, -pivot.y));
+}
+
+/// The thumbs-up: a fist at the arm's hand end (after the arm's rotation),
+/// drawn in the arm's own rotated frame so it follows the arm angle.
+fn draw_thumbs_up(frame: &mut Frame, arm_rot: f32) {
+    let (s, c) = arm_rot.sin_cos();
+    let dx = HAND.x - LEFT_SHOULDER.x;
+    let dy = HAND.y - LEFT_SHOULDER.y;
+    let x = LEFT_SHOULDER.x + dx * c - dy * s;
+    let y = LEFT_SHOULDER.y + dx * s + dy * c;
+
+    frame.with_save(|f| {
+        f.translate(Vector::new(x, y));
+        f.rotate(arm_rot);
+
+        // fist
+        let fist = circle_path(Point::new(0.0, 4.0), 9.0);
+        f.fill(&fist, Fill::from(ink()));
+
+        // thumb
+        f.stroke(
+            &segment(Point::new(3.0, 2.0), Point::new(20.0, -18.0)),
+            Stroke::default()
+                .with_color(ink())
+                .with_width(8.0)
+                .with_line_cap(LineCap::Round),
+        );
+
+        // celebration rays
+        f.stroke(
+            &rays(Point::new(0.0, -4.0)),
+            Stroke::default().with_color(ink()).with_width(3.0),
+        );
+    });
+}
+
+/// A filled circle path helper.
+fn circle_path(center: Point, radius: f32) -> Path {
+    let mut b = Builder::new();
+    b.circle(center, radius);
+    b.build()
+}
+
+/// A line segment path.
+fn segment(from: Point, to: Point) -> Path {
+    let mut b = Builder::new();
+    b.move_to(from);
+    b.line_to(to);
+    b.build()
+}
+
+/// Three short rays around `center`.
+fn rays(center: Point) -> Path {
+    let mut b = Builder::new();
+    for i in 0..3 {
+        let a = -0.65 + i as f32 * 0.65;
+        b.move_to(Point::new(
+            center.x + a.cos() * 30.0,
+            center.y + a.sin() * 30.0,
+        ));
+        b.line_to(Point::new(
+            center.x + a.cos() * 46.0,
+            center.y + a.sin() * 46.0,
+        ));
+    }
+    b.build()
+}

@@ -19,6 +19,8 @@
 - Typography: font size, line spacing, and four typefaces (Courier, Sans serif, Times New Roman, Montserrat).
 - Themes: Dark, Light, Sepia.
 - Optional full-screen sessions and optional session/autosave readouts.
+- Companions: choose a **Mountain climber**, **Pluteus Maximus** (the vector-artwork
+  scribe) or **None** from a drop-down on the setup screen.
 - Focus blur: only the sentence at the cursor stays fully opaque; toggled on the setup screen.
 - Native file dialogs via `rfd`; file I/O runs without blocking the UI.
 

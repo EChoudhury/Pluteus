@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 
 use iced::theme::Palette;
 use iced::widget::{
-    button, column, container, horizontal_space, radio, row, scrollable, slider, text, text_input,
-    toggler,
+    button, column, container, horizontal_space, pick_list, radio, row, scrollable, slider, text,
+    text_input, toggler,
 };
 use iced::{Alignment, Border, Color, Length, Shadow, Task, Vector};
 
 use crate::types::{
-    blend, count_words, muted, FontChoice, GoalMode, Message, SessionTarget, SetupState,
+    blend, count_words, muted, Companion, FontChoice, GoalMode, Message, SessionTarget, SetupState,
     ThemeChoice,
 };
 
@@ -99,8 +99,8 @@ pub fn update(state: &mut SetupState, message: Message) -> Task<Message> {
             state.focus_blur = focus_blur;
             Task::none()
         }
-        Message::ClimberToggled(show_climber) => {
-            state.show_climber = show_climber;
+        Message::CompanionSelected(companion) => {
+            state.companion = companion;
             Task::none()
         }
         _ => Task::none(),
@@ -379,13 +379,26 @@ fn writing_card<'a>(state: &'a SetupState, palette: Palette) -> Element<'a> {
             .label("Focus blur")
             .text_size(13)
             .on_toggle(Message::FocusBlurToggled),
-        toggler(state.show_climber)
-            .label("Mountain climber")
-            .text_size(13)
-            .on_toggle(Message::ClimberToggled),
     ]
     .spacing(26)
     .align_y(Alignment::Center);
+
+    // Companion drop-down: mountain climber, Pluteus Maximus or none.
+    let companion = row![
+        text("Companion").size(13).color(palette.text),
+        pick_list(
+            Companion::ALL,
+            Some(state.companion),
+            Message::CompanionSelected,
+        )
+        .text_size(13),
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+
+    let toggles = row![toggles, companion]
+        .spacing(26)
+        .align_y(Alignment::Center);
 
     let body = column![
         toggles,

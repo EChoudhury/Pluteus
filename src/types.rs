@@ -47,8 +47,8 @@ pub enum Message {
     ShowWriterInfoToggled(bool),
     /// The "focus blur" preference changed.
     FocusBlurToggled(bool),
-    /// The "mountain climber" preference changed.
-    ClimberToggled(bool),
+    /// The companion (mountain climber / Pluteus Maximus / none) changed.
+    CompanionSelected(Companion),
     /// The user wants to begin a writing session.
     StartSession,
 
@@ -167,6 +167,38 @@ impl FontChoice {
     }
 }
 
+/// The companion shown in the bottom-right corner of the writer screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Companion {
+    /// The mountain-climber progress animation.
+    #[default]
+    Climber,
+    /// Pluteus Maximus — the vector-artwork scribe.
+    Pluteus,
+    /// No companion.
+    None,
+}
+
+impl Companion {
+    /// All companions, in display order.
+    pub const ALL: [Self; 3] = [Self::Climber, Self::Pluteus, Self::None];
+
+    /// The human readable name.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Climber => "Mountain climber",
+            Self::Pluteus => "Pluteus Maximus",
+            Self::None => "None",
+        }
+    }
+}
+
+impl std::fmt::Display for Companion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.label())
+    }
+}
+
 /// The available color themes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeChoice {
@@ -243,8 +275,8 @@ pub struct SessionSettings {
     pub show_info: bool,
     /// Whether only the sentence under the cursor stays fully opaque.
     pub focus_blur: bool,
-    /// Whether the mountain climber animation is shown in the corner.
-    pub show_climber: bool,
+    /// The companion shown in the corner.
+    pub companion: Companion,
     /// Whether the window should go full screen for the session.
     pub fullscreen: bool,
 }
@@ -276,8 +308,8 @@ pub struct SetupState {
     pub show_info: bool,
     /// Whether everything except the sentence under the cursor is dimmed.
     pub focus_blur: bool,
-    /// Whether the mountain climber animation is shown in the corner.
-    pub show_climber: bool,
+    /// The companion shown in the corner during writing.
+    pub companion: Companion,
     /// A validation or I/O error to show beneath the form.
     pub error: Option<String>,
 }
@@ -297,7 +329,7 @@ impl Default for SetupState {
             fullscreen: false,
             show_info: true,
             focus_blur: true,
-            show_climber: true,
+            companion: Companion::Climber,
             error: None,
         }
     }
@@ -313,7 +345,7 @@ impl SetupState {
             font: self.font,
             show_info: self.show_info,
             focus_blur: self.focus_blur,
-            show_climber: self.show_climber,
+            companion: self.companion,
             fullscreen: self.fullscreen,
         }
     }
@@ -339,7 +371,7 @@ impl SetupState {
             fullscreen: writer.fullscreen,
             show_info: writer.show_info,
             focus_blur: writer.focus_blur,
-            show_climber: writer.show_climber,
+            companion: writer.companion,
             error: None,
         }
     }
@@ -379,8 +411,22 @@ pub struct WriterState {
     pub climber_progress: f32,
     /// Whether the climber is currently advancing (walking) or standing.
     pub climber_moving: bool,
-    /// Whether the mountain climber animation is shown in the corner.
-    pub show_climber: bool,
+    /// The companion shown in the corner.
+    pub companion: Companion,
+    /// Pluteus Maximus animation clock (seconds).
+    pub pluteus_time: f32,
+    /// Ink already written on the table while writing (0..=1).
+    pub pluteus_ink: f32,
+    /// Eased arm+quill rotation (radians).
+    pub pluteus_arm_rot: f32,
+    /// Eased extra quill rotation (lays it flat when cheering).
+    pub pluteus_quill_lay: f32,
+    /// Eased head tilt (radians).
+    pub pluteus_head_tilt: f32,
+    /// Eased vertical eye lift (artwork px).
+    pub pluteus_eye_lift: f32,
+    /// Animation time of the most recent edit (for the idle/ponder logic).
+    pub pluteus_last_edit: f32,
     /// Whether the floating toast is visible.
     pub show_timer_toast: bool,
     /// The text shown inside the floating toast.
@@ -426,7 +472,14 @@ impl WriterState {
             climber_time: 0.0,
             climber_progress: 0.0,
             climber_moving: false,
-            show_climber: settings.show_climber,
+            companion: settings.companion,
+            pluteus_time: 0.0,
+            pluteus_ink: 0.0,
+            pluteus_arm_rot: 0.0,
+            pluteus_quill_lay: 0.0,
+            pluteus_head_tilt: 0.0,
+            pluteus_eye_lift: 0.0,
+            pluteus_last_edit: 0.0,
             show_timer_toast: false,
             toast_message: String::new(),
             toast_ticks_left: 0,

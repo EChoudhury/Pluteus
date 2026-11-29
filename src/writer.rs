@@ -9,10 +9,11 @@ use iced::{Alignment, Border, Color, Length, Subscription, Task};
 
 use crate::climber::{self, Climber};
 use crate::focus::{self, FocusHighlighter, FocusSettings};
+use crate::pluteus::{self, Pluteus};
 use crate::toast;
 use crate::types::{
-    blend, count_words, muted, Message, SessionTarget, WriterState, AUTO_SAVE_IDLE_SECONDS,
-    AUTO_SAVE_WORD_DELTA,
+    blend, count_words, muted, Companion, Message, SessionTarget, WriterState,
+    AUTO_SAVE_IDLE_SECONDS, AUTO_SAVE_WORD_DELTA,
 };
 
 /// Convenience alias for this screen's widgets.
@@ -31,6 +32,9 @@ pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
             if is_edit {
                 state.dirty = true;
                 state.idle_seconds = 0;
+                // Remember when this edit happened on the animation clock, so
+                // Pluteus Maximus can tell "typing" from "pondering".
+                state.pluteus_last_edit = state.pluteus_time;
                 track_session(state)
             } else {
                 Task::none()
@@ -42,7 +46,11 @@ pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
             advance_idle_autosave(state)
         }
         Message::ClimberTick => {
-            advance_climber(state);
+            match state.companion {
+                Companion::Climber => advance_climber(state),
+                Companion::Pluteus => pluteus::advance(state, CLIMBER_TICK_MILLIS as f32 / 1000.0),
+                Companion::None => {}
+            }
             Task::none()
         }
         Message::SaveFinished(result) => {
@@ -224,7 +232,7 @@ pub fn subscription(state: &WriterState) -> Subscription<Message> {
         iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick),
     ];
 
-    if state.show_climber {
+    if state.companion != Companion::None {
         subscriptions.push(
             iced::time::every(Duration::from_millis(CLIMBER_TICK_MILLIS))
                 .map(|_| Message::ClimberTick),
@@ -311,41 +319,74 @@ pub fn view(state: &WriterState) -> Element<'_> {
         .padding([26, 0])
         .into();
 
-    // The climber lives in the bottom-right corner, above the base layer but
+    // The companion lives in the bottom-right corner, above the base layer but
     // below the toast (which is nudged upward so it never covers the scene).
-    // When disabled, it is simply not layered in and no corner space is
-    // reserved, so the document and readouts are untouched either way.
-    let show_climber = state.show_climber;
+    // When "None" it is simply not layered in and no corner space is reserved,
+    // so the document and readouts are untouched either way.
+    let companion = state.companion;
 
-    let climber_layer: Element<'_> = container(
-        Climber {
-            progress: state.climber_progress,
-            time: state.climber_time,
-            moving: state.climber_moving,
-            complete: state.session_complete,
-            palette,
-        }
-        .into_element(),
-    )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .padding(iced::Padding::default().top(0.0).right(18.0).bottom(14.0).left(0.0))
-    .align_x(Alignment::End)
-    .align_y(Alignment::End)
-    .into();
+    // Build the companion widget for the chosen option (climber or Pluteus).
+    let companion_layer: Option<Element<'_>> = match companion {
+        Companion::Climber => Some(
+            container(
+                Climber {
+                    progress: state.climber_progress,
+                    time: state.climber_time,
+                    moving: state.climber_moving,
+                    complete: state.session_complete,
+                    palette,
+                }
+                .into_element(),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(iced::Padding::default()
+                .top(0.0)
+                .right(18.0)
+                .bottom(14.0)
+                .left(0.0))
+            .align_x(Alignment::End)
+            .align_y(Alignment::End)
+            .into(),
+        ),
+        Companion::Pluteus => Some(
+            container(
+                Pluteus {
+                    ink: state.pluteus_ink,
+                    arm_rot: state.pluteus_arm_rot,
+                    quill_lay: state.pluteus_quill_lay,
+                    head_tilt: state.pluteus_head_tilt,
+                    eye_lift: state.pluteus_eye_lift,
+                    complete: state.session_complete,
+                }
+                .into_element(),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(iced::Padding::default()
+                .top(0.0)
+                .right(18.0)
+                .bottom(14.0)
+                .left(0.0))
+            .align_x(Alignment::End)
+            .align_y(Alignment::End)
+            .into(),
+        ),
+        Companion::None => None,
+    };
 
     let notice = state
         .show_timer_toast
         .then_some((state.toast_message.as_str(), palette));
 
-    let toast_offset = if show_climber {
-        climber::TOAST_OFFSET
-    } else {
-        0.0
+    let toast_offset = match companion {
+        Companion::Climber => climber::TOAST_OFFSET,
+        Companion::Pluteus => pluteus::TOAST_OFFSET,
+        Companion::None => 0.0,
     };
 
     toast::overlay(base, notice, toast_offset)
-        .push_maybe(show_climber.then_some(climber_layer))
+        .push_maybe(companion_layer)
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
@@ -436,7 +477,7 @@ mod tests {
                 font: FontChoice::default(),
                 show_info: true,
                 focus_blur: true,
-                show_climber: true,
+                companion: Companion::Climber,
                 fullscreen: false,
             },
         )
