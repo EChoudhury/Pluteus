@@ -117,7 +117,7 @@ pub fn pose_for(time: f32, last_edit: f32, complete: bool) -> Pose {
     if is_write {
         Pose {
             is_write: true,
-            arm: (time * 26.0).sin() * 0.05, // scribble at the nib
+            arm: (time * 12.0).sin() * 0.05, // gentle scribble at the nib
             lay: 0.0,
             tilt: 0.0,
             eye_close: 0.0,
@@ -142,7 +142,8 @@ pub fn pose_for(time: f32, last_edit: f32, complete: bool) -> Pose {
 pub fn advance(state: &mut crate::types::WriterState, dt: f32) {
     state.pluteus_time += dt;
     let pose = pose_for(state.pluteus_time, state.pluteus_last_edit, state.session_complete);
-    let ease = (7.0 * dt).min(1.0);
+    // Time-based smoothing so the motion looks the same whatever the tick rate.
+    let ease = 1.0 - 0.5f32.powf(dt / 0.12);
     state.pluteus_arm_rot += (pose.arm - state.pluteus_arm_rot) * ease;
     state.pluteus_quill_lay += (pose.lay - state.pluteus_quill_lay) * ease;
     state.pluteus_head_tilt += (pose.tilt - state.pluteus_head_tilt) * ease;

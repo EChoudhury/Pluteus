@@ -20,7 +20,7 @@ use crate::types::{
 type Element<'a> = iced::Element<'a, Message>;
 
 /// How often the climber animation advances (in milliseconds).
-const CLIMBER_TICK_MILLIS: u64 = 100;
+const CLIMBER_TICK_MILLIS: u64 = 150;
 
 /// Handles every message that belongs to the writer screen.
 pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
