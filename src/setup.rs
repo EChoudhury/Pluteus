@@ -99,6 +99,10 @@ pub fn update(state: &mut SetupState, message: Message) -> Task<Message> {
             state.focus_blur = focus_blur;
             Task::none()
         }
+        Message::ClimberToggled(show_climber) => {
+            state.show_climber = show_climber;
+            Task::none()
+        }
         _ => Task::none(),
     }
 }
@@ -375,6 +379,10 @@ fn writing_card<'a>(state: &'a SetupState, palette: Palette) -> Element<'a> {
             .label("Focus blur")
             .text_size(13)
             .on_toggle(Message::FocusBlurToggled),
+        toggler(state.show_climber)
+            .label("Mountain climber")
+            .text_size(13)
+            .on_toggle(Message::ClimberToggled),
     ]
     .spacing(26)
     .align_y(Alignment::Center);

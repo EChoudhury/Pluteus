@@ -47,6 +47,8 @@ pub enum Message {
     ShowWriterInfoToggled(bool),
     /// The "focus blur" preference changed.
     FocusBlurToggled(bool),
+    /// The "mountain climber" preference changed.
+    ClimberToggled(bool),
     /// The user wants to begin a writing session.
     StartSession,
 
@@ -57,6 +59,8 @@ pub enum Message {
     EscapeRequested,
     /// A one-second interval elapsed.
     Tick,
+    /// A short animation tick for the mountain climber.
+    ClimberTick,
     /// A global keyboard/runtime event was observed.
     RuntimeEvent(iced::event::Event),
     /// An asynchronous save finished.
@@ -239,6 +243,8 @@ pub struct SessionSettings {
     pub show_info: bool,
     /// Whether only the sentence under the cursor stays fully opaque.
     pub focus_blur: bool,
+    /// Whether the mountain climber animation is shown in the corner.
+    pub show_climber: bool,
     /// Whether the window should go full screen for the session.
     pub fullscreen: bool,
 }
@@ -270,6 +276,8 @@ pub struct SetupState {
     pub show_info: bool,
     /// Whether everything except the sentence under the cursor is dimmed.
     pub focus_blur: bool,
+    /// Whether the mountain climber animation is shown in the corner.
+    pub show_climber: bool,
     /// A validation or I/O error to show beneath the form.
     pub error: Option<String>,
 }
@@ -289,6 +297,7 @@ impl Default for SetupState {
             fullscreen: false,
             show_info: true,
             focus_blur: true,
+            show_climber: true,
             error: None,
         }
     }
@@ -304,6 +313,7 @@ impl SetupState {
             font: self.font,
             show_info: self.show_info,
             focus_blur: self.focus_blur,
+            show_climber: self.show_climber,
             fullscreen: self.fullscreen,
         }
     }
@@ -329,6 +339,7 @@ impl SetupState {
             fullscreen: writer.fullscreen,
             show_info: writer.show_info,
             focus_blur: writer.focus_blur,
+            show_climber: writer.show_climber,
             error: None,
         }
     }
@@ -362,6 +373,14 @@ pub struct WriterState {
     pub save_error: Option<String>,
     /// Whether the session goal has been reached.
     pub session_complete: bool,
+    /// Seconds of animation time accumulated for the climber.
+    pub climber_time: f32,
+    /// Smoothed climb progress (0..=1) used by the climber animation.
+    pub climber_progress: f32,
+    /// Whether the climber is currently advancing (walking) or standing.
+    pub climber_moving: bool,
+    /// Whether the mountain climber animation is shown in the corner.
+    pub show_climber: bool,
     /// Whether the floating toast is visible.
     pub show_timer_toast: bool,
     /// The text shown inside the floating toast.
@@ -404,6 +423,10 @@ impl WriterState {
             pending_saves: 0,
             save_error: None,
             session_complete: false,
+            climber_time: 0.0,
+            climber_progress: 0.0,
+            climber_moving: false,
+            show_climber: settings.show_climber,
             show_timer_toast: false,
             toast_message: String::new(),
             toast_ticks_left: 0,
@@ -450,6 +473,10 @@ pub fn blend(from: Color, to: Color, amount: f32) -> Color {
 }
 
 /// A de-emphasized variant of the palette's text color.
+///
+/// On light themes the blend is kept shallower so the muted labels stay
+/// crisp instead of washing out against a white or cream background.
 pub fn muted(palette: Palette) -> Color {
-    blend(palette.text, palette.background, 0.42)
+    let light = palette.background.r + palette.background.g + palette.background.b > 1.5;
+    blend(palette.text, palette.background, if light { 0.36 } else { 0.42 })
 }

@@ -1,5 +1,6 @@
 //! Pluteus — a calm, session-based writing application built with iced.
 
+mod climber;
 mod focus;
 mod setup;
 mod toast;

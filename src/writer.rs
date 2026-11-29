@@ -7,6 +7,7 @@ use iced::theme::Palette;
 use iced::widget::{container, horizontal_space, row, text, text_editor, Column, Space};
 use iced::{Alignment, Border, Color, Length, Subscription, Task};
 
+use crate::climber::{self, Climber};
 use crate::focus::{self, FocusHighlighter, FocusSettings};
 use crate::toast;
 use crate::types::{
@@ -16,6 +17,9 @@ use crate::types::{
 
 /// Convenience alias for this screen's widgets.
 type Element<'a> = iced::Element<'a, Message>;
+
+/// How often the climber animation advances (in milliseconds).
+const CLIMBER_TICK_MILLIS: u64 = 100;
 
 /// Handles every message that belongs to the writer screen.
 pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
@@ -36,6 +40,10 @@ pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
             advance_toast(state);
             advance_timer(state);
             advance_idle_autosave(state)
+        }
+        Message::ClimberTick => {
+            advance_climber(state);
+            Task::none()
         }
         Message::SaveFinished(result) => {
             state.pending_saves = state.pending_saves.saturating_sub(1);
@@ -130,6 +138,53 @@ fn advance_idle_autosave(state: &mut WriterState) -> Task<Message> {
     Task::none()
 }
 
+/// Advances the climber animation: time keeps flowing and the displayed
+/// progress eases toward the true session progress so the climb looks like a
+/// steady walk rather than a series of discrete jumps.
+fn advance_climber(state: &mut WriterState) {
+    state.climber_time += CLIMBER_TICK_MILLIS as f32 / 1000.0;
+
+    let target = climb_progress(state);
+    let before = state.climber_progress;
+    state.climber_progress += (target - state.climber_progress) * 0.10;
+
+    if state.session_complete {
+        state.climber_progress = 1.0;
+    }
+
+    // The climber walks while the shown progress is still chasing the target.
+    // Duration goals progress continuously (the clock is always ticking), so
+    // the climber walks for the whole session; for word goals it stands still
+    // whenever no new words are being written.
+    state.climber_moving = match state.goal {
+        SessionTarget::Duration(_) => !state.session_complete,
+        SessionTarget::WordCount(_) => {
+            !state.session_complete && (target - before).abs() > 0.0005
+        }
+    };
+}
+
+/// The fraction of the session goal that has been reached, in `0..=1`.
+fn climb_progress(state: &WriterState) -> f32 {
+    let progress = match state.goal {
+        SessionTarget::Duration(minutes) => {
+            let total = u64::from(minutes) * 60;
+            if total == 0 {
+                0.0
+            } else {
+                let elapsed = total.saturating_sub(state.remaining_seconds);
+                elapsed as f32 / total as f32
+            }
+        }
+        SessionTarget::WordCount(target) => {
+            let target = target.max(1) as f32;
+            state.words_written as f32 / target
+        }
+    };
+
+    progress.clamp(0.0, 1.0)
+}
+
 /// Saves the current document in the background.
 pub fn save_now(state: &mut WriterState) -> Task<Message> {
     state.pending_saves = state.pending_saves.saturating_add(1);
@@ -161,11 +216,22 @@ pub fn is_escape_event(event: &iced::event::Event) -> bool {
 }
 
 /// The subscriptions of the writer screen.
-pub fn subscription(_state: &WriterState) -> Subscription<Message> {
-    Subscription::batch([
+pub fn subscription(state: &WriterState) -> Subscription<Message> {
+    // The fast animation tick is only needed while the climber is visible;
+    // the one-second tick drives the timer and the autosave either way.
+    let mut subscriptions = vec![
         iced::event::listen().map(Message::RuntimeEvent),
         iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick),
-    ])
+    ];
+
+    if state.show_climber {
+        subscriptions.push(
+            iced::time::every(Duration::from_millis(CLIMBER_TICK_MILLIS))
+                .map(|_| Message::ClimberTick),
+        );
+    }
+
+    Subscription::batch(subscriptions)
 }
 
 /// Renders the writer screen, including the floating toast layer.
@@ -245,11 +311,44 @@ pub fn view(state: &WriterState) -> Element<'_> {
         .padding([26, 0])
         .into();
 
+    // The climber lives in the bottom-right corner, above the base layer but
+    // below the toast (which is nudged upward so it never covers the scene).
+    // When disabled, it is simply not layered in and no corner space is
+    // reserved, so the document and readouts are untouched either way.
+    let show_climber = state.show_climber;
+
+    let climber_layer: Element<'_> = container(
+        Climber {
+            progress: state.climber_progress,
+            time: state.climber_time,
+            moving: state.climber_moving,
+            complete: state.session_complete,
+            palette,
+        }
+        .into_element(),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .padding(iced::Padding::default().top(0.0).right(18.0).bottom(14.0).left(0.0))
+    .align_x(Alignment::End)
+    .align_y(Alignment::End)
+    .into();
+
     let notice = state
         .show_timer_toast
         .then_some((state.toast_message.as_str(), palette));
 
-    toast::overlay(base, notice)
+    let toast_offset = if show_climber {
+        climber::TOAST_OFFSET
+    } else {
+        0.0
+    };
+
+    toast::overlay(base, notice, toast_offset)
+        .push_maybe(show_climber.then_some(climber_layer))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
 }
 
 /// The label and color of the session status readout.
@@ -337,6 +436,7 @@ mod tests {
                 font: FontChoice::default(),
                 show_info: true,
                 focus_blur: true,
+                show_climber: true,
                 fullscreen: false,
             },
         )
