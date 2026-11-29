@@ -7,7 +7,7 @@
   <h3>Pluteus</h3>
   A desktop writing app for focused, session-based writing. Vibe-coded for your writing pleasure.
   <br/><br/>
-  <!-- <img width="800" alt="FileBrowser Quantum file listing in dark mode" src="https://filebrowserquantum.com/images/generated/listing/view-mode-normal-dark.jpg"> -->
+  <img width="640" alt="Pluteus Maximus companion — writing, falling asleep, waking, and cheering" src="./assets/demo-pluteus.gif">
 </div>
 
 ## Features
