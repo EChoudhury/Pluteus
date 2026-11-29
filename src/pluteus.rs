@@ -179,52 +179,110 @@ impl Pluteus {
 }
 
 impl Program<Message> for Pluteus {
-    type State = ();
+    type State = ProgramState;
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &iced::Renderer,
         _theme: &iced::Theme,
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        let mut frame = Frame::new(renderer, bounds.size());
-        draw_scene(&mut frame, bounds.size(), *self);
-        vec![frame.into_geometry()]
+        // Everything except the moving arm + quill is static, so it is built
+        // once into a cache and reused every frame. The cache only has to be
+        // rebuilt when the head group actually moves (tilt or the eyes closing)
+        // — that never happens while the user is typing, so typing stays cheap.
+        let head_moved = (self.head_tilt - state.last_tilt.get()).abs() > 0.0001
+            || (self.eye_close - state.last_close.get()).abs() > 0.005;
+        if head_moved {
+            state.cache.clear();
+        }
+
+        let size = bounds.size();
+        let mut layers = Vec::with_capacity(2);
+
+        // Cached static layer: all parts except left_arm + quill.
+        layers.push(state.cache.draw(renderer, size, |frame| {
+            draw_static(frame, size, self.head_tilt, self.eye_close);
+        }));
+
+        // Small per-frame overlay: the moving arm + quill, plus ink and thumb.
+        let mut overlay = Frame::new(renderer, size);
+        draw_overlay(&mut overlay, size, *self);
+        layers.push(overlay.into_geometry());
+
+        state.last_tilt.set(self.head_tilt);
+        state.last_close.set(self.eye_close);
+
+        layers
     }
 }
 
-/// Renders the whole companion scene.
-fn draw_scene(frame: &mut Frame, size: Size, c: Pluteus) {
+/// Persistent draw state. The [`Cache`] holds the static portion of the scene
+/// so redraws only tessellate the small moving parts; the cells track when the
+/// cached head layer is stale.
+#[derive(Debug, Default)]
+pub struct ProgramState {
+    cache: canvas::Cache,
+    last_tilt: std::cell::Cell<f32>,
+    last_close: std::cell::Cell<f32>,
+}
+
+/// Sets up the frame transform to draw in artwork coordinates (415x623).
+fn art_frame<F>(frame: &mut Frame, size: Size, draw: F)
+where
+    F: FnOnce(&mut Frame),
+{
     let w = size.width;
     let h = size.height;
     let art_w = 415.0;
     let art_h = 623.0;
     let scale = w / art_w;
     let off_y = (h - art_h * scale) / 2.0;
+    frame.with_save(|g| {
+        g.translate(Vector::new((w - art_w * scale) / 2.0, off_y));
+        g.scale(scale);
+        draw(g);
+    });
+}
 
-    // Transparent background — nothing is painted behind the artwork.
-    frame.with_save(|f| {
-        f.translate(Vector::new((w - art_w * scale) / 2.0, off_y));
-        f.scale(scale); // draw in artwork coordinates
-
+/// Draws the static artwork (everything except the moving arm + quill) with
+/// the head group's current tilt and eye-close baked in.
+fn draw_static(frame: &mut Frame, size: Size, head_tilt: f32, eye_close: f32) {
+    art_frame(frame, size, |f| {
         for part in PARTS {
+            if PART_ARM.contains(&part) {
+                continue;
+            }
             f.with_save(|inner| {
-                if PART_ARM.contains(&part) {
-                    rotate_around(inner, LEFT_SHOULDER, c.arm_rot);
-                } else if PART_HEAD.contains(&part) {
-                    rotate_around(inner, NECK, c.head_tilt);
-                }
-                if part == Part::Quill {
-                    rotate_around(inner, QUIL_NIB, c.quill_lay); // flat on the table
+                if PART_HEAD.contains(&part) {
+                    rotate_around(inner, NECK, head_tilt);
                 }
                 if PART_EYES.contains(&part) {
-                    let open = (1.0 - c.eye_close).max(0.02);
+                    let open = (1.0 - eye_close).max(0.02);
                     let center = if part == Part::Lefteye { EYE_L } else { EYE_R };
                     inner.translate(Vector::new(center.x, center.y));
                     inner.scale_nonuniform(Vector::new(1.0, open));
                     inner.translate(Vector::new(-center.x, -center.y));
+                }
+                pluteus_parts::draw_part(inner, part);
+            });
+        }
+    });
+}
+
+/// Draws the moving arm + quill (per frame) and the ink + thumbs-up overlays.
+fn draw_overlay(frame: &mut Frame, size: Size, c: Pluteus) {
+    art_frame(frame, size, |f| {
+        for part in PARTS {
+            if !PART_ARM.contains(&part) {
+                continue;
+            }
+            f.with_save(|inner| {
+                rotate_around(inner, LEFT_SHOULDER, c.arm_rot);
+                if part == Part::Quill {
+                    rotate_around(inner, QUIL_NIB, c.quill_lay); // flat on the table
                 }
                 pluteus_parts::draw_part(inner, part);
             });
