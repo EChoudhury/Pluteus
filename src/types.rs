@@ -424,8 +424,8 @@ pub struct WriterState {
     /// Eased head tilt (radians).
     pub pluteus_head_tilt: f32,
     /// Eased vertical eye lift (artwork px).
-    pub pluteus_eye_lift: f32,
-    /// Animation time of the most recent edit (for the idle/ponder logic).
+    pub pluteus_eye_close: f32,
+    /// Animation time of the most recent edit (for the idle/sleep logic).
     pub pluteus_last_edit: f32,
     /// Whether the floating toast is visible.
     pub show_timer_toast: bool,
@@ -478,7 +478,7 @@ impl WriterState {
             pluteus_arm_rot: 0.0,
             pluteus_quill_lay: 0.0,
             pluteus_head_tilt: 0.0,
-            pluteus_eye_lift: 0.0,
+            pluteus_eye_close: 0.0,
             pluteus_last_edit: 0.0,
             show_timer_toast: false,
             toast_message: String::new(),

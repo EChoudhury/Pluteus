@@ -159,7 +159,7 @@ def emit_arm(fill, fill_opacity, stroke, sw, stroke_opacity, segs_fn, ellipse=Fa
     if fill:
         lines.append(f"    f.fill(&path, Fill::from({color(fill, None)}));")
     if stroke:
-        lines.append(f"    f.stroke(&path, Stroke::default().with_color({color(stroke, stroke_opacity)}).with_width({fmt(float(sw))}));")
+        lines.append(f"    f.stroke(&path, Stroke::default().with_color({color(stroke, stroke_opacity)}).with_width({fmt(float(sw)*0.5)}));")
     return lines
 
 for tag, attrs, lab in ordered:

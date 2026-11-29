@@ -33,7 +33,7 @@ pub fn update(state: &mut WriterState, message: Message) -> Task<Message> {
                 state.dirty = true;
                 state.idle_seconds = 0;
                 // Remember when this edit happened on the animation clock, so
-                // Pluteus Maximus can tell "typing" from "pondering".
+                // Pluteus Maximus can tell "typing" from "idle/sleep".
                 state.pluteus_last_edit = state.pluteus_time;
                 track_session(state)
             } else {
@@ -356,7 +356,7 @@ pub fn view(state: &WriterState) -> Element<'_> {
                     arm_rot: state.pluteus_arm_rot,
                     quill_lay: state.pluteus_quill_lay,
                     head_tilt: state.pluteus_head_tilt,
-                    eye_lift: state.pluteus_eye_lift,
+                    eye_close: state.pluteus_eye_close,
                     complete: state.session_complete,
                 }
                 .into_element(),

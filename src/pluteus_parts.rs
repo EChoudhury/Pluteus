@@ -51,7 +51,7 @@ b.line_to(Point::new(389.1, 553.99));
 b.line_to(Point::new(170.49, 587.56));
 b.line_to(Point::new(207.79, 612.55));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::RightLeg => {
     let path = Path::new(|b| {
@@ -60,7 +60,7 @@ b.line_to(Point::new(63.42, 548.39));
 b.line_to(Point::new(240.99, 587.56));
 b.line_to(Point::new(227.56, 607.33));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Head => {
     let path = Path::new(|b| {
@@ -92,7 +92,7 @@ b.bezier_curve_to(Point::new(319.71, 29.47), Point::new(308.89, 26.86), Point::n
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0xb0, 0x7a, 0x38, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Lefteye => {
     let path = Path::new(|b| {
@@ -139,7 +139,7 @@ b.line_to(Point::new(196.08, 111.06));
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x00, 0x00, 0x00, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Righteye => {
     let path = Path::new(|b| {
@@ -186,14 +186,14 @@ b.line_to(Point::new(273.37, 113.17));
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x00, 0x00, 0x00, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.82));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.91));
         }
         Part::Mouth => {
     let path = Path::new(|b| {
         b.move_to(Point::new(229.5, 187.82));
 b.bezier_curve_to(Point::new(229.5, 187.82), Point::new(251.65, 192.57), Point::new(268.01, 170.94));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::ForeheadWrinkle => {
     let path = Path::new(|b| {
@@ -201,21 +201,21 @@ b.bezier_curve_to(Point::new(229.5, 187.82), Point::new(251.65, 192.57), Point::
 b.bezier_curve_to(Point::new(186.23, 55.92), Point::new(208.39, 59.62), Point::new(216.31, 58.56));
 b.bezier_curve_to(Point::new(224.22, 57.51), Point::new(247.96, 50.65), Point::new(247.96, 50.65));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::UpperForeheadWrinkle => {
     let path = Path::new(|b| {
         b.move_to(Point::new(208.39, 44.84));
 b.bezier_curve_to(Point::new(224.22, 43.26), Point::new(224.22, 43.26), Point::new(224.22, 43.26));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::LaurelCrownCenterRight => {
     let path = Path::new(|b| {
         b.move_to(Point::new(84.31, 83.19));
 b.bezier_curve_to(Point::new(84.31, 83.19), Point::new(169.74, 42.9), Point::new(179.44, 21.64));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.6));
         }
         Part::LaurelCrownBottomRight => {
     let path = Path::new(|b| {
@@ -226,7 +226,7 @@ b.line_to(Point::new(153.7, 63.05));
 b.line_to(Point::new(161.91, 20.52));
 b.line_to(Point::new(189.51, 38.05));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.6));
         }
         Part::LaurelCrownTopRight => {
     let path = Path::new(|b| {
@@ -237,14 +237,14 @@ b.line_to(Point::new(131.31, 74.61));
 b.line_to(Point::new(101.84, 54.47));
 b.line_to(Point::new(91.77, 98.49));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.6));
         }
         Part::LaurelCrownCenterLeft => {
     let path = Path::new(|b| {
         b.move_to(Point::new(273.7, 38.92));
 b.bezier_curve_to(Point::new(273.7, 38.92), Point::new(312.87, 73.45), Point::new(366.46, 85.94));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(6.55));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.27));
         }
         Part::LaurelCrownBottomLeft => {
     let path = Path::new(|b| {
@@ -257,7 +257,7 @@ b.line_to(Point::new(349.11, 68.17));
 b.line_to(Point::new(355.26, 97.23));
 b.line_to(Point::new(370.85, 72.72));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(6.55));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.27));
         }
         Part::LaurelCrownTopLeft => {
     let path = Path::new(|b| {
@@ -270,7 +270,7 @@ b.line_to(Point::new(338.35, 93.38));
 b.line_to(Point::new(363.33, 71.25));
 b.line_to(Point::new(370.85, 103.21));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(6.55));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x28, 0x7d, 0x36, 1.000)).with_width(3.27));
         }
         Part::Body => {
     let path = Path::new(|b| {
@@ -286,7 +286,7 @@ b.bezier_curve_to(Point::new(372.31, 226.07), Point::new(231.29, 239.5), Point::
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0xb0, 0x7a, 0x38, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Chesthair4 => {
     let path = Path::new(|b| {
@@ -294,7 +294,7 @@ b.close();
 b.line_to(Point::new(226.44, 283.15));
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x80, 0x59, 0x28, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Chesthair3 => {
     let path = Path::new(|b| {
@@ -302,7 +302,7 @@ b.line_to(Point::new(226.44, 283.15));
 b.line_to(Point::new(235.77, 288.74));
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x80, 0x59, 0x28, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Chesthair2 => {
     let path = Path::new(|b| {
@@ -310,7 +310,7 @@ b.line_to(Point::new(235.77, 288.74));
 b.line_to(Point::new(245.84, 295.09));
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x80, 0x59, 0x28, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Chesthair1 => {
     let path = Path::new(|b| {
@@ -318,7 +318,7 @@ b.line_to(Point::new(245.84, 295.09));
 b.line_to(Point::new(254.8, 301.43));
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x80, 0x59, 0x28, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Toga => {
     let path = Path::new(|b| {
@@ -336,7 +336,7 @@ b.bezier_curve_to(Point::new(111.85, 303.88), Point::new(96.55, 245.85), Point::
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x5b, 0x8c, 0xe0, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::TableWritingSurface => {
     let path = Path::new(|b| {
@@ -347,7 +347,7 @@ b.line_to(Point::new(262.26, 515.93));
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x90, 0x56, 0x36, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::TableSide => {
     let path = Path::new(|b| {
@@ -359,7 +359,7 @@ b.line_to(Point::new(288.35, 531.95));
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x90, 0x56, 0x36, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::TableFront => {
     let path = Path::new(|b| {
@@ -371,7 +371,7 @@ b.bezier_curve_to(Point::new(146.26, 482.64), Point::new(53.35, 451.77), Point::
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0x90, 0x56, 0x36, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::RightArm => {
     let path = Path::new(|b| {
@@ -379,7 +379,7 @@ b.close();
 b.line_to(Point::new(408.35, 388.3));
 b.line_to(Point::new(310.74, 516.5));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::LeftArm => {
     let path = Path::new(|b| {
@@ -387,7 +387,7 @@ b.line_to(Point::new(310.74, 516.5));
 b.line_to(Point::new(40.1, 348.2));
 b.line_to(Point::new(126.62, 435.78));
     });
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(7.2));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(3.6));
         }
         Part::Quill => {
     let path = Path::new(|b| {
@@ -404,7 +404,7 @@ b.line_to(Point::new(131.17, 436.64));
 b.close();
     });
     f.fill(&path, Fill::from(Color::from_rgba8(0xff, 0xff, 0xff, 1.0)));
-    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(1.6));
+    f.stroke(&path, Stroke::default().with_color(Color::from_rgba8(0x00, 0x00, 0x00, 1.000)).with_width(0.8));
         }
     }
 }

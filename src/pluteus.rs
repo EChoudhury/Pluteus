@@ -4,8 +4,8 @@
 //! Behaviour (identical to the demo):
 //!   - writes   — while the user types the arm + quill scribble at the nib and
 //!                ink strokes build up on the table;
-//!   - ponders  — after a pause the arm+quill swing up toward the chin and the
-//!                eyes look up;
+//!   - rests/sleeps — when idle the arm stays still and his eyes slowly
+//!                close; the first keystroke wakes him back up;
 //!   - cheers   — once the goal is met the quill lays flat (parallel to the
 //!                table), the arm rotates 45° counter-clockwise and a thumb is
 //!                attached to the end of the arm; if the user keeps typing the
@@ -43,13 +43,16 @@ const HAND: Point = Point::new(126.61869, 435.77932);
 const QUIL_NIB: Point = Point::new(131.16831, 447.95215);
 /// Bottom-centre of `Head` — the head-tilt pivot (the neck).
 const NECK: Point = Point::new(232.03952, 241.36587);
+/// Centres of `lefteye` / `righteye` — used to close them vertically when asleep.
+const EYE_L: Point = Point::new(181.75, 115.80);
+const EYE_R: Point = Point::new(257.78, 118.32);
 
 /// Long axis of the `quill` (radians, canvas orientation).
 const QUILL_AXIS: f32 = 1.2648;
 /// Long axis of `table_writing_surface` (average of its two long edges).
 const TABLE_AXIS: f32 = 0.2995;
-/// Cheer arm rotation: 45° counter-clockwise (the app's final rotation).
-const CHEER_ARM: f32 = -std::f32::consts::FRAC_PI_4;
+/// Cheer arm rotation: 35° counter-clockwise.
+const CHEER_ARM: f32 = -std::f32::consts::PI * 35.0 / 180.0;
 /// Extra quill rotation so it lies flat & parallel to the table when cheering.
 const QUIL_LAY: f32 = TABLE_AXIS - QUILL_AXIS - CHEER_ARM + std::f32::consts::PI;
 
@@ -85,14 +88,15 @@ const PART_EYES: &[Part] = &[Part::Lefteye, Part::Righteye];
 /* Pose state machine (matches the web demo).                          */
 /* ------------------------------------------------------------------ */
 
-/// Per-pose animation targets in artwork units.
+/// Per-pose animation targets in artwork units. `eye_close` is 0 = eyes open,
+/// 1 = eyes closed (asleep).
 #[derive(Debug, Clone, Copy)]
 pub struct Pose {
     pub is_write: bool,
     pub arm: f32,
     pub lay: f32,
     pub tilt: f32,
-    pub eye: f32,
+    pub eye_close: f32,
 }
 
 /// Computes the target pose from the anim clock, the last-edit time and the
@@ -102,16 +106,12 @@ pub fn pose_for(time: f32, last_edit: f32, complete: bool) -> Pose {
     // The goal is met: cheers, unless the user typed again — keeps writing,
     // returning to the thumbs-up only after a pause.
     let mut is_cheer = false;
-    let mut is_ponder = false;
     let mut is_write = false;
     if complete {
         is_write = idle < 1.8;
         is_cheer = !is_write;
     } else if idle < 0.9 {
         is_write = true;
-    } else if (4.2..).contains(&idle) {
-        let ph = (idle - 4.2) % 4.4;
-        is_ponder = ph < 2.6;
     }
 
     if is_write {
@@ -120,20 +120,21 @@ pub fn pose_for(time: f32, last_edit: f32, complete: bool) -> Pose {
             arm: (time * 26.0).sin() * 0.05, // scribble at the nib
             lay: 0.0,
             tilt: 0.0,
-            eye: 1.5,
+            eye_close: 0.0,
         }
-    } else if is_ponder {
-        Pose { is_write: false, arm: 1.18, lay: 0.0, tilt: -0.030, eye: 7.0 }
     } else if is_cheer {
         Pose {
             is_write: false,
-            arm: CHEER_ARM,    // 45° counter-clockwise
-            lay: QUIL_LAY,     // quill flat, parallel to the table
+            arm: CHEER_ARM,      // 35° counter-clockwise
+            lay: QUIL_LAY,       // quill flat, parallel to the table
             tilt: 0.035,
-            eye: 2.0,
+            eye_close: 0.0,
         }
     } else {
-        Pose { is_write: false, arm: 0.0, lay: 0.0, tilt: 0.0, eye: 0.0 }
+        // Idle: the arm stays still and the eyes slowly close (he falls asleep)
+        // once a brief rest has passed; typing wakes him back up.
+        let close = ((idle - 2.5) / 3.5).clamp(0.0, 1.0);
+        Pose { is_write: false, arm: 0.0, lay: 0.0, tilt: 0.0, eye_close: close }
     }
 }
 
@@ -145,7 +146,7 @@ pub fn advance(state: &mut crate::types::WriterState, dt: f32) {
     state.pluteus_arm_rot += (pose.arm - state.pluteus_arm_rot) * ease;
     state.pluteus_quill_lay += (pose.lay - state.pluteus_quill_lay) * ease;
     state.pluteus_head_tilt += (pose.tilt - state.pluteus_head_tilt) * ease;
-    state.pluteus_eye_lift += (pose.eye - state.pluteus_eye_lift) * ease;
+    state.pluteus_eye_close += (pose.eye_close - state.pluteus_eye_close) * ease;
     if pose.is_write {
         state.pluteus_ink = (state.pluteus_ink + dt * 0.30).min(1.0);
     }
@@ -163,7 +164,7 @@ pub struct Pluteus {
     pub arm_rot: f32,
     pub quill_lay: f32,
     pub head_tilt: f32,
-    pub eye_lift: f32,
+    pub eye_close: f32,
     pub complete: bool,
 }
 
@@ -219,7 +220,11 @@ fn draw_scene(frame: &mut Frame, size: Size, c: Pluteus) {
                     rotate_around(inner, QUIL_NIB, c.quill_lay); // flat on the table
                 }
                 if PART_EYES.contains(&part) {
-                    inner.translate(Vector::new(0.0, -c.eye_lift)); // looking up
+                    let open = (1.0 - c.eye_close).max(0.02);
+                    let center = if part == Part::Lefteye { EYE_L } else { EYE_R };
+                    inner.translate(Vector::new(center.x, center.y));
+                    inner.scale_nonuniform(Vector::new(1.0, open));
+                    inner.translate(Vector::new(-center.x, -center.y));
                 }
                 pluteus_parts::draw_part(inner, part);
             });
