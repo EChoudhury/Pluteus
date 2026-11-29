@@ -171,9 +171,9 @@ impl FontChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Companion {
     /// The mountain-climber progress animation.
-    #[default]
     Climber,
     /// Pluteus Maximus — the vector-artwork scribe.
+    #[default]
     Pluteus,
     /// No companion.
     None,
@@ -329,7 +329,7 @@ impl Default for SetupState {
             fullscreen: false,
             show_info: true,
             focus_blur: true,
-            companion: Companion::Climber,
+            companion: Companion::Pluteus,
             error: None,
         }
     }
